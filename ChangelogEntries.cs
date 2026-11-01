@@ -2,6 +2,29 @@ static partial class Changelogs
 {
     private static void Register()
     {
+        AddChangelog("v1.8.0",
+            """
+            - Every style now carries a hyprstyle.lua, which holds its Hyprland settings (borders, animations, window rules...). It lives next to your hyprland.lua, and hyprstyle adds require("hyprstyle") to the top of hyprland.lua for you. Write the settings you want a style to carry in that file. Styles import and export with it, so they work on anyone's setup. See the README section "Writing your Hyprland config".
+            - Removed the "One of Hyprland's own config files" switch and the hyprConfigComponents option. On the first run, hyprstyle pastes the files those components saved into each style's hyprstyle.lua, removes the components from your config and styles, and cleans up the option. The old files in ~/.config/hypr are deleted once their contents are in hyprstyle.lua, and their require() lines are removed from hyprland.lua. Old .rice files with flagged components are converted on import.
+            - Fixed the details panel scrolling behind an open dropdown. Scrolling over a dropdown now only scrolls its list.
+            - Improved CLI feature-parity with the GUI, for importing and exporting. CLI previously lacked some actions.
+            """);
+        AddChangelog("v1.7.1",
+            """
+            - Exporting now finds the shell scripts your hooks call (.sh, .bash and .zsh files in your home folder, and any scripts those call in turn), packs them into the .rice, and importing runs the bundled copies in their place. Importing lists them before it asks to continue.
+            - Fixed the dropdown for a style's per-style components opening behind the components below it, and getting cut off at the bottom of the details panel.
+            - Long dropdowns now show at most 7 rows and get a search bar, so you no longer scroll through every component. Type to filter, use the arrow keys and Enter to pick, Escape to close.
+            - Redrew the .rice file icon. It's replaced when you install or update.
+            """);
+        AddChangelog("v1.7.0",
+            """
+            - Added exporting and importing. "hyprstyle export <name> [folder]" packs a style into a single .rice file you can send to friends, and "hyprstyle import <file.rice>" adds one. The GUI has an Export button in a style's details panel and an Import button next to Undo.
+            - Exporting packs all your components along with the style, and asks which programs the style needs. Mark the ones it works without as optional. Importing checks you have them first, shows every component and hook it will add, and asks before changing anything.
+            - Imported styles carry their own per-style components. They're marked in "hyprstyle list" and in the GUI, and you can view and remove them, never add them. An imported style runs only its own components, and you can swap any of them for one of your global components with "replacecomponent" or the dropdown in the GUI.
+            - Added "hyprstyle inspect", "deps", "components", "replacecomponent", "removecomponent" and "help" for working with .rice files and per-style components.
+            - .rice files now have their own icon, and double-clicking one opens the GUI with the import screen already filled in and checked. It's set up when you install or update, and you can also run "hyprstyle gui --import <file>".
+            - .rice files store identical files once and never re-compress videos or images, and nothing is re-encoded, so quality never changes.
+            """);
         AddChangelog("v1.6.2",
             """
             - Modified the GUI to run under a different process name (hyprstyle-gui), so that "pkill quickshell" in load hooks doesn't kill it.

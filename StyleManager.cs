@@ -11,7 +11,10 @@ static class StyleManager
         string label = aliases.Count == 0 ? name : $"{name} ({string.Join(", ", aliases)})";
         string description = Styles.ReadDescription(style);
 
-        return description == "" ? label : $"{label} - {description}";
+        int own = PerStyle.Read(style).Count;
+        string tag = own == 0 ? "" : $" ◆ {own} own component{(own == 1 ? "" : "s")}";
+
+        return (description == "" ? label : $"{label} - {description}") + tag;
     }
 
     public static void ListStyles()
@@ -106,6 +109,9 @@ static class StyleManager
 
         var aliases = Styles.ReadAliases(path);
         string description = Styles.ReadDescription(path);
+        string notes = Styles.ReadNotes(path);
+        string exportNotes = Styles.ReadNotes(path, true);
+        bool existed = Styles.IsStyle(path);
 
         Timing.Measure("undo snapshot", () => Undo.BeginSave(name, path));
 
@@ -116,12 +122,18 @@ static class StyleManager
             File.Create(Path.Join(path, Styles.Marker)).Dispose();
             Styles.WriteAliases(path, aliases);
             Styles.WriteDescription(path, description);
+            Styles.WriteNotes(path, notes);
+            Styles.WriteNotes(path, exportNotes, true);
+
+            if (existed)
+                PerStyle.CopyKept(Undo.SnapshotDir, path);
         });
 
-        int total = Config.Components.Count;
+        var saving = Config.Components.Prepend(HyprStyle.Component).ToList();
+        int total = saving.Count;
         int done = 0;
 
-        foreach (var component in Config.Components)
+        foreach (var component in saving)
         {
             try
             {
@@ -176,13 +188,13 @@ static class StyleManager
 
     public static void ApplyComponents(string path)
     {
-        using var transition = Config.Components.Count > 0 ? Timing.Measure("transition start", Transition.Begin) : null;
+        var components = Config.ComponentsFor(path);
 
-        var hyprNames = Config.HyprConfigComponents;
-        var hyprFirst = Config.Components.Where(c => hyprNames.Contains(c.Name)).ToList();
-        var hyprRest = Config.Components.Where(c => !hyprNames.Contains(c.Name)).ToList();
+        var hypr = HyprStyle.Component;
 
-        int total = Config.Components.Count;
+        using var transition = Timing.Measure("transition start", Transition.Begin);
+
+        int total = components.Count + 1;
         int done = 0;
         int finished = 0;
         var failures = new List<string>();
@@ -193,24 +205,17 @@ static class StyleManager
             transition?.Progress(Interlocked.Increment(ref finished), total);
         }
 
-        bool single = Config.SingleHyprReload;
+        Timing.Measure("hyprstyle.lua", () => Load(hypr));
 
-        // Hyprland config files first, so the reload below sees all of them.
-        Timing.Measure("hypr config components", () => Concurrent.ForEach(hyprFirst, Load));
-
-        // Nothing Hyprland reads changed, so there's nothing to reload yet.
-        if (!single && hyprFirst.Count > 0)
+        if (!Config.SingleHyprReload)
             Timing.Measure("hyprctl reload #1", Hyprland.Reload);
 
-        Timing.Measure("other components", () => Concurrent.ForEach(hyprRest, Load));
-
-        if (Config.Components.Count > 0)
-            Timing.Measure("hyprctl reload #2", Hyprland.Reload);
+        Timing.Measure("other components", () => Concurrent.ForEach(components, Load));
+        Timing.Measure("hyprctl reload #2", Hyprland.Reload);
 
         transition?.Reveal();
         Timing.Mark("hooks done");
 
-        // Failures are always shown on the CLI (above); also surface them as notifications.
         if (failures.Count > 0)
             Cli.NotifyAll(failures.Select(f => $"hyprstyle: {f}").ToList());
     }
@@ -342,6 +347,31 @@ static class StyleManager
         Console.WriteLine($"Removed alias '{alias}' from {Styles.NameOf(path)}");
     }
 
+    public static void SetNotes(string name, string text)
+    {
+        string? path = Styles.FindStyle(name);
+
+        if (path == null)
+        {
+            Cli.Fail($"Style '{name}' does not exist.");
+            return;
+        }
+
+        text = text.Trim();
+
+        if (text.Length > Styles.MaxNotesLength)
+        {
+            Cli.Fail($"Extra details can be at most {Styles.MaxNotesLength} characters, yours is {text.Length}.");
+            return;
+        }
+
+        Styles.WriteNotes(path, text, true);
+
+        Console.WriteLine(text == ""
+            ? $"Removed the extra details from {Styles.NameOf(path)}"
+            : $"Updated the extra details of {Styles.NameOf(path)}");
+    }
+
     public static void SetDescription(string name, string text)
     {
         string? path = Styles.FindStyle(name);
@@ -427,6 +457,7 @@ static class StyleManager
 
             json.WriteBoolean("updateAvailable", latest != null && Updater.IsNewer(latest, Updater.CurrentVersion));
             json.WriteString("styleDir", Config.StyleDir);
+            json.WriteString("home", Config.Home);
             json.WriteString("configPath", Config.ConfigPath);
             json.WriteString("transition", Config.Transition);
             json.WriteNumber("transitionMs", Config.TransitionMs);
@@ -475,6 +506,36 @@ static class StyleManager
                 json.WriteString("path", style);
                 json.WriteBoolean("current", name == current);
                 json.WriteString("description", Styles.ReadDescription(style));
+                json.WriteString("notes", Styles.ReadNotes(style));
+                json.WriteString("exportNotes", Styles.ReadNotes(style, true));
+
+                json.WriteStartArray("perStyleComponents");
+
+                foreach (var local in PerStyle.Read(style))
+                {
+                    json.WriteStartObject();
+                    json.WriteString("name", local.Name);
+                    json.WriteString("type", local.Type);
+                    json.WriteString("source", local.Source ?? "");
+                    json.WriteString("saveHook", local.SaveHook ?? "");
+                    json.WriteString("loadHook", local.LoadHook ?? "");
+                    json.WriteString("replacedBy", local.ReplacedBy ?? "");
+                    json.WriteEndObject();
+                }
+
+                json.WriteEndArray();
+
+                json.WriteStartArray("dependencies");
+
+                foreach (var dependency in PerStyle.ReadDependencies(style))
+                {
+                    json.WriteStartObject();
+                    json.WriteString("name", dependency.Name);
+                    json.WriteBoolean("optional", dependency.Optional);
+                    json.WriteEndObject();
+                }
+
+                json.WriteEndArray();
 
                 json.WriteStartArray("aliases");
 
@@ -511,7 +572,6 @@ static class StyleManager
                 json.WriteString("source", component.Source);
                 json.WriteString("saveHook", component.SaveHook);
                 json.WriteString("loadHook", component.LoadHook);
-                json.WriteBoolean("hyprConfig", Config.HyprConfigComponents.Contains(component.Name));
                 json.WriteEndObject();
             }
 

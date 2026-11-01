@@ -12,7 +12,6 @@ Rectangle {
     required property string loadHook
     required property bool saveOn
     required property bool loadOn
-    required property bool hypr
     required property bool open
     required property string problem
 
@@ -226,37 +225,6 @@ Rectangle {
                     visible: card.saveOn || card.loadOn
                     text: "In commands, $STYLE_PATH is the style's folder and $COMPONENT is this component's name."
                     wrapMode: Text.WordWrap
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: card.isCopy
-                    spacing: 10
-
-                    Toggle {
-                        checked: card.hypr
-                        onToggled: value => card.tab.setField(card.index, "hypr", value)
-                    }
-
-                    Text {
-                        text: "One of Hyprland's own config files"
-                        color: card.hypr ? "#c4c4cc" : "#7a7a84"
-                        font.pixelSize: 13
-
-                        Behavior on color { ColorAnimation { duration: 140 } }
-                    }
-
-                    Muted {
-                        Layout.fillWidth: true
-                        text: "Loaded first, with Hyprland reloaded before the rest."
-                        elide: Text.ElideRight
-                        visible: card.hypr
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                        visible: !card.hypr
-                    }
                 }
             }
         }

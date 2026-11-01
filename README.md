@@ -12,6 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/Dycellll/hyprstyle/main/install.sh 
 - [Commands](#commands)
 - [Styles](#styles)
 - [The GUI](#the-gui)
+- [Exporting and importing](#exporting-and-importing)
 - [Components](#components)
 - [Config reference](#config-reference)
 - [JSON output](#json-output)
@@ -22,6 +23,8 @@ curl -fsSL https://raw.githubusercontent.com/Dycellll/hyprstyle/main/install.sh 
 Hyprstyle saves your setup (call it a style, a rice, dotfiles, whatever tickles your fancy) and loads it back whenever you want. A style is made of **components**: the files, folders and apps you tell hyprstyle to remember, like your terminal config, your bar, your wallpaper.
 
 Hyprstyle doesn't care what's in your components. You describe them once, then `save` and `set` do the rest.
+
+> **Configuring Hyprland?** Styles carry their Hyprland settings (borders, animations, window rules, and so on) in a file called `hyprstyle.lua`. Put those settings there and not in `hyprland.lua`, or they won't travel with the style. See [Writing your Hyprland config](#writing-your-hyprland-config).
 
 ## Requirements
 
@@ -56,7 +59,16 @@ The first time you run a command, hyprstyle writes a starter config to `~/.confi
 | `hyprstyle setpreview [name] [image]` | Sets a style's preview from an image (path or `file://` URL), or from a `grim` screenshot if you don't give one. Defaults to the current style |
 | `hyprstyle deletepreview [name]` | Removes a preview. Defaults to the current style |
 | `hyprstyle delete <name>` | Deletes a style. Give it only a folder name, and the whole folder gets deleted |
-| `hyprstyle gui` | Opens the GUI |
+| `hyprstyle export <name> [folder]` | Packs a style into a `.rice` file you can share (default folder: the current one). Asks which programs the style needs and whether to leave anything out. `--list` shows what would go in, `--exclude a,b` leaves things out, and `--yes` overwrites a file without being asked. See [Exporting and importing](#exporting-and-importing) |
+| `hyprstyle import <file.rice>` | Adds the style inside a `.rice` file. Checks its dependencies first, shows what it will add and asks before doing anything. Takes `--name <name>`, `--replace`, `--yes`, `--ignore-deps`, `--skip a,b` (leave out components) and `--use a=global` (run a global component instead). See [Exporting and importing](#exporting-and-importing) |
+| `hyprstyle inspect <file.rice>` | Shows what's inside a `.rice` file without importing it. `--json` prints it as JSON. See [Exporting and importing](#exporting-and-importing) |
+| `hyprstyle deps <name> [add <program> [--optional] \| remove <program>]` | Lists, adds or removes the programs a style needs. See [Exporting and importing](#exporting-and-importing) |
+| `hyprstyle notes <name> [text]` | Sets the extra details shown to whoever imports the style. Leave the text empty to remove them. |
+| `hyprstyle components <name>` | Lists the components that belong only to an imported style, and how to replace them. See [Exporting and importing](#exporting-and-importing) |
+| `hyprstyle replacecomponent <name> <component> <global\|none>` | Runs one of your global components in place of a style's own. See [Per-style components](#per-style-components) |
+| `hyprstyle removecomponent <name> <component>` | Removes one of a style's own components. See [Exporting and importing](#exporting-and-importing) |
+| `hyprstyle help [export\|import\|components\|deps]` | Prints a short guide for exporting, importing and per-style components. See [Exporting and importing](#exporting-and-importing) |
+| `hyprstyle gui [--import <file.rice>]` | Opens the GUI, optionally with a `.rice` file ready to import. See [Opening .rice files from your file manager](#opening-rice-files-from-your-file-manager) |
 | `hyprstyle json` | Prints everything about your styles and config as JSON, primarily for making your own GUIs, see [JSON output](#json-output) |
 | `hyprstyle changelogs` | Shows what changed in every version up to the one you have |
 | `hyprstyle update` | Updates hyprstyle to the latest release |
@@ -79,6 +91,7 @@ For `setpreview`, a single argument is treated as a style name if one matches, a
 - Saving over a name that's already a folder, or that sits inside another style, is refused, so a save can never wipe out other styles.
 - Descriptions are a single line of up to 60 characters. Saving over a style keeps its description, just like its aliases.
 - Before every `set`, `reload` and `save`, hyprstyle keeps what it needs to undo it in `~/.config/hyprstyle/undo/`: a snapshot of your current setup for a load, or the old copy of the style for a save. Each new action replaces the last one, and renaming or deleting a style that a save-undo points to forgets it.
+- An imported style also holds `.local/` (its own components) and `.dependencies`, see [Exporting and importing](#exporting-and-importing). Saving over a style keeps both.
 - Deleting the current style leaves you with no current style (very intuitive). `styleDir/current` is a symlink to the loaded one.
 
 ## The GUI
@@ -93,6 +106,8 @@ For `setpreview`, a single argument is treated as a style name if one matches, a
 - **Undo load** / **Undo save** appears next to the save box after you apply or save a style, and reverts it.
 - **Save current setup as...** in the top right saves a new style. The GUI hides for a moment so it isn't in the preview screenshot.
 - **Transition** at the top turns the load animation on or off, picks its type, and sets its length in milliseconds (press Enter to apply a new length).
+- **Import** next to Undo opens the import screen, and **Export** in the details panel opens the export screen, see [Exporting and importing](#exporting-and-importing).
+- Styles that carry their own components show a yellow `◆` with their count, and the details panel lists them under **Per-style components**.
 - An **Update** button shows up when a new version is out.
 
 ### Components tab
@@ -101,10 +116,10 @@ This is where you set up what your styles are made of. Every component is a card
 
 - Give it a **name**. Names can't be empty or repeated, and can't contain a slash or start with a dot.
 - Pick **Copy** or **Script** at the top right of the card, and **Delete** (click twice) removes it.
-- **Copy** components copy a file or folder into your style on save, and copy it back when you load the style. You can also turn on a command to run after saving, after loading, or both. There's a switch for marking a component as one of Hyprland's own config files. This means, if your file is one of hyprland's .lua files, it should be marked as one. If not, it should be left off.
+- **Copy** components copy a file or folder into your style on save, and copy it back when you load the style. You can also turn on a command to run after saving, after loading, or both.
 - **Script** components are for apps a plain copy can't handle. You write the commands that run when a style is saved and when it's loaded.
 
-Saving only rewrites the `components` and `hyprConfigComponents` lists in your config, so the rest of the file stays as you wrote it. A copy of the previous file is kept next to it as `config.json.bak`.
+Saving only rewrites the `components` list in your config, so the rest of the file stays as you wrote it. A copy of the previous file is kept next to it as `config.json.bak`.
 
 ### Changelog
 
@@ -141,6 +156,149 @@ Set it, and how long it lasts (`transitionMs`), with the toggle, dropdown and fi
 
 Adding your own is a one-line change: each animation in `transition.qml` is a function that returns the revealed area for a given progress (a rectangle, optionally rounded or rotated). Add one to the `reveals` list there, then add its name to the lists in `Config.cs` and `gui/StylesTab.qml`. The file is bundled into hyprstyle, so rebuild after editing it.
 
+## Exporting and importing
+
+Every setup is different, so a style can't just be zipped up and work for everyone. Hyprstyle gets close to that with a guided export and import, and a `.rice` file holds the whole style.
+
+**Exporting** walks you through:
+- setting the programs the style needs (its dependencies)
+- leaving out components or files you don't want to share, like a barely-working config you're not proud of
+- adding extra details for whoever imports it
+- getting the final `.rice` file
+
+**Importing** walks you through:
+- checking dependencies. Some can't be detected automatically, like fonts, so you can skip them
+- naming the imported style
+- reviewing what it will add, then adding it to your style library
+
+An imported style comes with its own components and does **not** run your global ones. You can swap individual components for your own global ones. To get full control, load the imported style, then save it under a new name. The new style saves your current setup using your global components, so anything in the import that isn't handled by a global component, won't be saved. Ensure to write global components for everything you want to keep, in order for it to work properly.
+
+Sharing a style can still take some care, mostly around dependencies and scripts, but the process covers most of it.
+
+A `.rice` file is a single file holding one style and everything it needs to work on someone else's machine. Send it to a friend, and they import it.
+
+### Exporting
+
+**From the CLI**
+
+1. Save the style first (`hyprstyle save BlackWhite`) if you haven't.
+2. Run the export, with the folder you want the file in:
+
+   ```sh
+   hyprstyle export BlackWhite ~/Downloads/
+   ```
+
+3. Hyprstyle asks which programs the style needs. Type one name at a time, and press Enter on an empty line when you're done (see [Dependencies](#dependencies)):
+
+   ```
+   Does this style need any programs installed to look right (kitty, quickshell, fastfetch...)?
+   Program (empty to finish): kitty
+   Is the style fine without it? [y/N] n
+   Program (empty to finish): fastfetch
+   Is the style fine without it? [y/N] y
+   Program (empty to finish):
+   ✓ Exported BlackWhite to /home/you/Downloads/BlackWhite.rice (48.2 MB)
+   ```
+
+4. Send `BlackWhite.rice` to your friend. That's the only file they need.
+
+If the file already exists you're asked before it's replaced. `--yes` skips that and the dependency questions. Run `hyprstyle help export` any time for a short reminder.
+
+**From the GUI**
+
+1. Open the GUI and click the style you want.
+2. Click **Export** in the details panel.
+3. Follow the steps, using **Next** and **Back**:
+   - **Folder**: where to save the file (it starts as `~/Downloads`).
+   - **Programs**: list what the style needs with **Add**, and switch on **Optional** for anything it works without.
+   - **Contents**: everything is on by default. Turn off any component, file or folder you don't want in the file.
+   - **Extra details**: optional notes for whoever imports it, like "add quickshell to startup". They see these before importing.
+   - **Review**: check everything, then click **Export**.
+4. The last step shows where the file was saved.
+
+### Importing
+
+**From the CLI**
+
+1. Put the `.rice` file somewhere, like `~/Downloads`.
+2. Optional: look inside first with `hyprstyle inspect ~/Downloads/black.rice`.
+3. Run the import:
+
+   ```sh
+   hyprstyle import ~/Downloads/black.rice
+   ```
+
+4. Hyprstyle checks your dependencies, then shows what it will add, including every command (hook) the style runs, and asks:
+
+   ```
+   BlackWhite (48.2 MB)
+
+   This adds 3 components to the style:
+     kitty                copy    ~/.config/kitty
+       runs on load: pkill -USR1 kitty
+     waybar               copy    ~/.config/waybar
+
+   Hooks are shell commands that run on your machine. Only import files from people you trust.
+   Import it? [y/N]
+   ```
+
+5. Answer `y`. The style now shows up in `hyprstyle list`. Load it with `hyprstyle set BlackWhite`.
+
+Use `--name <name>` to import it under a different name, and `--replace` to overwrite a style that has the same name. Run `hyprstyle help import` for a short reminder.
+
+**From the GUI**
+
+1. Click **Import**, next to Undo. Or double-click a `.rice` file, which skips the first step.
+2. Follow the steps, using **Next** and **Back**:
+   - **File**: choose the `.rice` file.
+   - **Details**: change the name if you like, read the description, and see the dependencies. Found ones are marked for you. Flip **Mark as done** on a missing one if it isn't a program, like a font.
+   - **Components**: all of them start on. Turn one off to leave it out (it may break the style), or pick one of your global components to run instead.
+   - **Review**: see the summary and any extra details from the author. If a style with that name already exists, you have to confirm overwriting it. Then click **Import**.
+3. The style shows up in your styles library.
+
+### Dependencies
+
+Dependencies are plain names of programs the style needs, like `kitty`, `quickshell` or `fastfetch`. Hyprstyle never installs anything for you.
+
+- When exporting, mark a dependency **optional** if the style still works without it.
+- When importing, hyprstyle looks for each one on your PATH. Missing optional ones only show a note. If a required one is missing, the import stops and lists them. Install them and try again.
+- If a dependency isn't a program (a font, say), it can never be found on your PATH. Use `--ignore-deps` in the CLI, or **Mark as done** in the GUI.
+- They're saved with the style, so you only type them once. Change them any time with `hyprstyle deps <name>`.
+
+### Per-style components
+
+When you export, every one of your components goes into the file. When someone imports it, those all become that style's own **per-style components**, so the style works without them touching their config. Your global components and your config.json are never changed by an import.
+
+- An imported style runs only its per-style components. Your global components don't run for it.
+- Styles with per-style components are marked in `hyprstyle list` and in the GUI.
+- See them with `hyprstyle components <name>`, or in the details panel under **Per-style components**.
+- To use your own setup for one of them, pick one of your global components from its dropdown in the GUI, or run `hyprstyle replacecomponent <name> <component> <global>`. Your component runs in its place, with the files that came with the style. Pick **Own files** (or use `none`) to go back.
+- You can also remove one (`hyprstyle removecomponent <name> <component>`). You can't add per-style components to existing styles.
+
+### Scripts your hooks call
+
+A hook like `bash ~/.config/hypr/scripts/wall.sh` only works if that script exists, and it won't on someone else's machine. So when you export, hyprstyle reads every hook, finds the shell scripts it calls, and packs them into the `.rice`.
+
+- It looks for `.sh`, `.bash` and `.zsh` files written as `~/...`, `$HOME/...`, `${HOME}/...` or a full path inside your home folder. Scripts those scripts call are bundled too, up to 4 levels deep.
+- When someone imports the file, the hooks (and the paths inside the bundled scripts) are rewritten to run the bundled copies, stored in the style's own folder. Nothing is ever written to the importer's config or scripts folder, and the original scripts aren't needed.
+- Importing lists the bundled scripts before it asks to continue, and `hyprstyle inspect` shows them too. They run on the importer's machine, so the usual rule applies: only import files from people you trust.
+- Not bundled: scripts outside your home folder, files bigger than 1 MB, paths built from other variables (`$(dirname "$0")/x.sh`, `./x.sh`), and programs that aren't shell scripts. Put anything like that in a component, or give the hook a path it can find.
+- Scripts are copied as they are, so check them for passwords or tokens before you share the file.
+
+### File size
+
+Everything your style keeps, including files your hooks save into the style folder such as wallpapers, goes into the file. Identical files are stored once, even if they appear in several components. Files that are already compressed, like videos and images, are stored as they are, and everything else is compressed. Nothing is ever re-encoded, so quality never changes. The flip side is that a style with a big video wallpaper makes a big `.rice` file.
+
+### Opening .rice files from your file manager
+
+This is set up automatically when you install or update hyprstyle. Double-click a `.rice` file and the GUI opens with the import screen already filled in and checked. If the icon doesn't show yet, restart your file manager, as some of them cache icons.
+
+You can do the same from a terminal:
+
+```sh
+hyprstyle gui --import ~/Downloads/black.rice
+```
+
 ## Components
 
 A component is one thing your styles remember. There are two kinds.
@@ -164,9 +322,32 @@ Hooks run with `sh -c` and get these:
 
 If a hook exits with a non-zero code, that component is reported as failed and the rest carry on.
 
-### Hyprland config files
+## Writing your Hyprland config
 
-If a component is one of Hyprland's own config files (something `hyprland.lua` loads), mark it as one in the GUI, or list its name in `hyprConfigComponents`. On load, those are applied first, Hyprland reloads, the remaining components apply in parallel, and Hyprland reloads once more at the end. That way Hyprland is never caught mid-reload while the rest of the style applies. The result is mostly visual, hyprstyle functions even without marking them, however doing it ensures it doesn't flash any error messages during the transition.
+Every style has a file called `hyprstyle.lua`. It holds the Hyprland settings that belong to the style: borders, gaps, animations, blur, window rules, anything you want to change from style to style. It isn't a component, so it never shows up in the Components tab. Hyprstyle always handles it for you.
+
+Here's how it works:
+
+- `hyprstyle.lua` lives next to your `hyprland.lua`, in `~/.config/hypr/`. Hyprstyle creates it if it's missing.
+- Hyprstyle adds `require("hyprstyle")` to the very top of your `hyprland.lua` (once), so Hyprland always reads it.
+- `hyprstyle save` copies it into the style. `hyprstyle set` copies the style's one back and reloads Hyprland. A style that has none gets an empty one, so nothing from the previous style sticks around.
+- Whatever you write after that `require` line in `hyprland.lua` can still override it, so keep the settings you want to travel with a style in `hyprstyle.lua` only.
+- Because it's inside the style, it gets exported and imported like everything else. Whoever imports your style gets your Hyprland look without having to edit their own config.
+
+So: write your Hyprland visuals and window rules in `~/.config/hypr/hyprstyle.lua`, and keep personal things like keybinds, monitors and autostart in your own files.
+
+On load, hyprstyle applies `hyprstyle.lua` first and reloads Hyprland, then applies the remaining components in parallel and reloads once more at the end. That way Hyprland is never caught mid-reload while the rest of the style applies. If you'd rather reload only once, set `singleHyprReload` to `true` in your config.
+
+### Upgrading from older versions
+
+Older versions had a switch for marking components as Hyprland config files (`hyprConfigComponents`). That's gone. The first time you run a command, hyprstyle moves everything over by itself:
+
+- Every style that has no `hyprstyle.lua` gets one, made from the contents of the files those components saved.
+- Those components are removed from your config (the old file is kept as `config.json.bak`) and from your styles, and the `hyprConfigComponents` option is deleted.
+- Their files in `~/.config/hypr/` (like `hyprlook.lua`) are deleted after their contents have been added to your live `hyprstyle.lua`, and any `require("...")` lines for them are removed from your `hyprland.lua`.
+- A component pointing at your whole `hyprland.lua`, or at a folder, is left alone as a normal component.
+- Your own `hyprland.lua` is only touched to add the `require` line and to remove the old requires of the files above.
+- Old `.rice` files that flag Hyprland components are converted the same way on import.
 
 ## Config reference
 
@@ -178,7 +359,6 @@ Everything the Components tab does can also be done by editing `~/.config/hyprst
 | `transition` | The load animation: `"circle"`, `"circle-centered"`, `"horizontal"`, `"vertical"`, `"diagonal"` or `"none"`. Default `"circle"`, see [Transitions](#transitions) |
 | `transitionMs` | How long the transition lasts, in milliseconds (100 to 3000). Default `600` |
 | `components` | The components, see below |
-| `hyprConfigComponents` | Names of the components that are Hyprland config files |
 
 Each entry in `components`:
 
@@ -226,10 +406,6 @@ Each entry in `components`:
       "loadHook": "pkill waybar; if [ -n \"$(ls -A \"$STYLE_PATH/waybar\" 2>/dev/null)\" ]; then setsid waybar >/dev/null 2>&1 & fi"
     },
 
-    // Hyprland files loaded by hyprland.lua. Also listed in hyprConfigComponents below.
-    { "name": "hyprrules.lua", "type": "copy", "source": "~/.config/hypr/hyprrules.lua" },
-    { "name": "hyprlook.lua", "type": "copy", "source": "~/.config/hypr/hyprlook.lua" },
-
     // A script component: image or video wallpaper.
     {
       "name": "wallpaper",
@@ -237,11 +413,6 @@ Each entry in `components`:
       "saveHook": "if [ -f \"$HOME/wallpaper.mp4\" ]; then cp \"$HOME/wallpaper.mp4\" \"$STYLE_PATH/wallpaper.mp4\"; elif [ -f \"$HOME/wallpaper.jpg\" ]; then cp \"$HOME/wallpaper.jpg\" \"$STYLE_PATH/wallpaper.jpg\"; else echo 'No wallpaper found.'; fi",
       "loadHook": "pkill swaybg; pkill mpvpaper; if [ -f \"$STYLE_PATH/wallpaper.mp4\" ]; then cp \"$STYLE_PATH/wallpaper.mp4\" \"$HOME/wallpaper.mp4\"; rm -f \"$HOME/wallpaper.jpg\"; setsid mpvpaper -o 'no-audio loop' ALL \"$HOME/wallpaper.mp4\" >/dev/null 2>&1 & elif [ -f \"$STYLE_PATH/wallpaper.jpg\" ]; then cp \"$STYLE_PATH/wallpaper.jpg\" \"$HOME/wallpaper.jpg\"; rm -f \"$HOME/wallpaper.mp4\"; setsid swaybg -i \"$HOME/wallpaper.jpg\" -m fill >/dev/null 2>&1 & else echo 'No wallpaper found in style.'; fi"
     }
-  ],
-
-  "hyprConfigComponents": [
-    "hyprrules.lua",
-    "hyprlook.lua"
   ],
 
   "transition": "circle",
@@ -267,11 +438,12 @@ hyprstyle json | jq '.styles[].name'
 | `configPath` | Path of the config file |
 | `transition` | The configured transition type |
 | `transitionMs` | The configured transition length in milliseconds |
+| `home` | Your home folder |
 | `current` | Name of the current style, or `null` |
 | `folders` | Folders that contain styles |
 | `styles` | The styles, see below |
 | `components` | Names of all components |
-| `componentConfigs` | Every component's settings: `name`, `type`, `source`, `saveHook`, `loadHook` and `hyprConfig` |
+| `componentConfigs` | Every component's settings: `name`, `type`, `source`, `saveHook` and `loadHook` |
 | `changelogs` | `version` and `log` for every release up to the installed one |
 
 Each entry in `styles`:
@@ -285,10 +457,12 @@ Each entry in `styles`:
 | `current` | Whether it's the current style |
 | `aliases` | Its aliases |
 | `description` | Its description, or `""` |
+| `perStyleComponents` | The style's own components: `name`, `type`, `source`, `saveHook`, `loadHook` and `replacedBy` (the global component running in its place, or an empty string) |
+| `dependencies` | The programs it needs, as `name` and `optional` |
 | `preview` | Absolute path of the preview image, or `null` |
 | `savedAt` | UTC time it was saved |
 
-The GUI saves components through `hyprstyle --save-components '<json>'`, where the JSON looks like `{ "components": [...], "hyprConfigComponents": [...] }`. It validates the names, then rewrites those two lists in your config.
+The GUI saves components through `hyprstyle --save-components '<json>'`, where the JSON looks like `{ "components": [...] }`. It validates the names, then rewrites that list in your config.
 
 ## Updating and uninstalling
 
@@ -311,5 +485,7 @@ To uninstall:
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Dycellll/hyprstyle/main/install.sh | sh -s -- --uninstall
 ```
+
+This also removes the `.rice` file type and its icon.
 
 Run `hyprstyle changelogs` after an update to see what changed.

@@ -46,7 +46,10 @@ Item {
             z: 1
 
             Input {
+                Layout.fillWidth: true
                 Layout.preferredWidth: 220
+                Layout.minimumWidth: 80
+                Layout.maximumWidth: 220
                 hint: "Search"
                 onTextChanged: shell.query = text
             }
@@ -79,6 +82,11 @@ Item {
             Muted { text: "ms" }
 
             Btn {
+                label: "Import"
+                onClicked: shell.importOpen = true
+            }
+
+            Btn {
                 visible: !!shell.info.undo
                 label: shell.info.undo && shell.info.undo.type === "save" ? "Undo save" : "Undo load"
                 onClicked: shell.info.undo.type === "save" ? shell.run(["undo"]) : shell.runLoad(["undo"])
@@ -86,7 +94,10 @@ Item {
 
             Input {
                 id: saveName
+                Layout.fillWidth: true
                 Layout.preferredWidth: 260
+                Layout.minimumWidth: 100
+                Layout.maximumWidth: 260
                 hint: "Save current setup as..."
                 onAccepted: root.saveCurrent()
             }
@@ -155,6 +166,7 @@ Item {
                         required property var modelData
                         required property int index
                         readonly property bool picked: modelData.name === shell.selected
+                        readonly property int own: (modelData.perStyleComponents || []).filter(c => !c.replacedBy).length
                         width: grid.cellWidth
                         height: grid.cellHeight
 
@@ -240,11 +252,19 @@ Item {
                                 }
 
                                 Text {
-                                    width: parent.width - (tile.modelData.current ? 17 : 0)
+                                    width: Math.min(implicitWidth, parent.width - (tile.modelData.current ? 17 : 0) - (tile.own > 0 ? 40 : 0))
                                     text: tile.modelData.displayName
                                     color: "#e0e0e8"
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    visible: tile.own > 0
+                                    text: "◆ " + tile.own
+                                    color: "#e5c07b"
+                                    font.pixelSize: 11
+                                    anchors.verticalCenter: parent.verticalCenter
                                 }
                             }
 
@@ -419,6 +439,12 @@ Item {
                                 }
                             }
 
+                            Btn {
+                                Layout.fillWidth: true
+                                label: "Export"
+                                onClicked: shell.exportOpen = true
+                            }
+
                             Muted {
                                 Layout.topMargin: 8
                                 text: "Description"
@@ -450,6 +476,9 @@ Item {
                                     const style = shell.shownStyle
                                     const name = style ? style.name : ""
                                     const next = style ? (style.description || "") : ""
+
+                                    if (name !== root.descName)
+                                        flick.contentY = 0
 
                                     if (name !== root.descName || descField.text === root.descText)
                                         descField.text = next
@@ -575,6 +604,26 @@ Item {
                                         renameField.text = ""
                                     }
                                 }
+                            }
+
+                            Muted {
+                                Layout.topMargin: 8
+                                visible: !!(shell.shownStyle && shell.shownStyle.notes)
+                                text: "Extra details"
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: !!(shell.shownStyle && shell.shownStyle.notes)
+                                text: shell.shownStyle ? (shell.shownStyle.notes || "") : ""
+                                color: "#d4d4dc"
+                                font.pixelSize: 13
+                                wrapMode: Text.WordWrap
+                            }
+
+                            LocalComponents {
+                                Layout.fillWidth: true
+                                shell: root.shell
                             }
 
                             Btn {

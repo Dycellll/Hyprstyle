@@ -5,6 +5,9 @@ static class Styles
     private const string AliasesFile = ".aliases";
     private const string DescriptionFile = ".description";
     public const int MaxDescriptionLength = 60;
+    public const int MaxNotesLength = 600;
+    private const string NotesFile = ".notes";
+    private const string ExportNotesFile = ".export-notes";
 
     private static string CurrentLink => Path.Join(Config.StyleDir, "current");
 
@@ -116,6 +119,24 @@ static class Styles
             File.Delete(file);
         else
             File.WriteAllText(file, description);
+    }
+
+    public static string ReadNotes(string stylePath, bool export = false)
+    {
+        string file = Path.Join(stylePath, export ? ExportNotesFile : NotesFile);
+
+        return File.Exists(file) ? File.ReadAllText(file).Trim() : "";
+    }
+
+    public static void WriteNotes(string stylePath, string notes, bool export = false)
+    {
+        string file = Path.Join(stylePath, export ? ExportNotesFile : NotesFile);
+        notes = notes.Trim();
+
+        if (notes == "")
+            File.Delete(file);
+        else
+            File.WriteAllText(file, notes);
     }
 
     public static string? CurrentPath()

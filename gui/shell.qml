@@ -33,6 +33,8 @@ PanelWindow {
     property string lastJson: ""
     property int tab: 0
     property bool changelogOpen: false
+    property bool importOpen: false
+    property bool exportOpen: false
     property bool hidden: false
     property bool holdShow: false
     property bool quick: false
@@ -226,9 +228,25 @@ PanelWindow {
     Component.onCompleted: {
         loader.running = true
         revealed = true
+
+        const toImport = Quickshell.env("HYPRSTYLE_IMPORT")
+        if (toImport) {
+            importOpen = true
+            importPanel.prefill(toImport)
+        }
     }
 
     function dismiss() {
+        if (exportOpen) {
+            exportOpen = false
+            return
+        }
+
+        if (importOpen) {
+            importOpen = false
+            return
+        }
+
         if (changelogOpen) {
             changelogOpen = false
             return
@@ -245,6 +263,11 @@ PanelWindow {
         closer.restart()
     }
 
+    function reload() {
+        lastJson = ""
+        loader.running = true
+    }
+
     function run(args) {
         lastCommand = args[0]
         runner.command = [bin].concat(args)
@@ -256,6 +279,11 @@ PanelWindow {
         hidden = false
         visible = true
         revealed = true
+    }
+
+    function hideForPicker() {
+        hidden = true
+        visible = false
     }
 
     function runHidden(args, wait) {
@@ -477,6 +505,27 @@ PanelWindow {
                         onClicked: win.changelogOpen = true
                     }
                 }
+            }
+
+            ImportPanel {
+                id: importPanel
+                anchors.fill: parent
+                shell: win
+                open: win.importOpen
+                onClosed: win.importOpen = false
+                onImported: name => {
+                    win.pending = name
+                    win.status = "Imported " + name
+                    win.lastJson = ""
+                    loader.running = true
+                }
+            }
+
+            ExportPanel {
+                anchors.fill: parent
+                shell: win
+                open: win.exportOpen
+                onClosed: win.exportOpen = false
             }
 
             ChangelogPanel {

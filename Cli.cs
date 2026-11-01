@@ -35,6 +35,18 @@ static class Cli
         Environment.ExitCode = 1;
     }
 
+    public static bool Ask(string question, bool defaultYes)
+    {
+        if (Console.IsInputRedirected)
+            return false;
+
+        Console.Write($"{question} {(defaultYes ? "[Y/n]" : "[y/N]")} ");
+
+        string answer = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+
+        return answer == "" ? defaultYes : answer is "y" or "yes";
+    }
+
     public static void Notify(string message)
     {
         try
@@ -46,7 +58,6 @@ static class Cli
         }
     }
 
-    // Sends several desktop notifications at once (one per message) and waits for them together.
     public static void NotifyAll(IReadOnlyList<string> messages) =>
         Concurrent.ForEach(messages, Notify);
 
@@ -68,8 +79,16 @@ static class Cli
               hyprstyle setpreview [name] [image] -- Set a style's preview from an image, or from a screenshot if no image is given. Defaults to the current style.
               hyprstyle deletepreview [name] -- Remove a style's preview. Defaults to the current style.
               hyprstyle delete <name> -- Delete a saved style.
+              hyprstyle export <name> [folder] -- Pack a style into a .rice file you can share. Asks which programs it needs.
+              hyprstyle import <file.rice> -- Add a style from a .rice file. Checks its dependencies first and asks before changing anything. Takes --name, --replace, --yes and --ignore-deps.
+              hyprstyle inspect <file.rice> -- Show what's inside a .rice file without importing it.
+              hyprstyle deps <name> [add <program> [--optional] | remove <program>] -- List, add or remove the programs a style needs.
+              hyprstyle components <name> -- List the components that belong only to this style, and how to replace them.
+              hyprstyle removecomponent <name> <component> -- Remove one of a style's own components.
+              hyprstyle replacecomponent <name> <component> <global|none> -- Run one of your global components in place of a style's own.
+              hyprstyle help [export|import|components|deps] -- Show a short guide.
               hyprstyle --timing <command> -- Run any command and print how long each of its steps took, for finding what slows your loads and saves down.
-              hyprstyle gui -- Open the quickshell GUI.
+              hyprstyle gui [--import <file.rice>] -- Open the quickshell GUI, optionally with a .rice file ready to import.
               hyprstyle json -- Print all style data as JSON.
               hyprstyle update -- Update hyprstyle to the latest release.
               hyprstyle changelogs -- Show what changed in every version up to the one you have.

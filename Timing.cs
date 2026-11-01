@@ -1,6 +1,5 @@
 using System.Diagnostics;
 
-// Run hyprstyle with --timing (or set HYPRSTYLE_TIMING=1) to print a per-phase / per-component timing breakdown to stderr.
 static class Timing
 {
     public static bool Enabled = Environment.GetEnvironmentVariable("HYPRSTYLE_TIMING") == "1";
@@ -32,9 +31,6 @@ static class Timing
 
 static class Concurrent
 {
-    // Dedicated threads instead of Parallel.ForEach: components block on child processes, and the
-    // thread pool only injects ~1-2 extra threads per second when its workers are blocked, which
-    // would stall any component beyond the core count.
     public static void ForEach<T>(IReadOnlyList<T> items, Action<T> work)
     {
         if (items.Count == 0)

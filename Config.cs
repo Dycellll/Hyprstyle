@@ -22,7 +22,6 @@ sealed class AppSettings
     public List<ComponentConfig> Components { get; set; } = [];
     public List<string> HyprConfigComponents { get; set; } = [];
 
-    // Opt-in: reload Hyprland once (after everything loaded) instead of before and after.
     public bool SingleHyprReload { get; set; }
 }
 
@@ -46,9 +45,7 @@ static class Config
 
     public static string StyleDir => Expand(Settings.StyleDir);
 
-    private static HashSet<string>? hyprConfigComponents;
-
-    public static HashSet<string> HyprConfigComponents => hyprConfigComponents ??= new(Settings.HyprConfigComponents);
+    public static List<string> LegacyHyprNames => Settings.HyprConfigComponents;
 
     public static bool SingleHyprReload => Settings.SingleHyprReload;
 
@@ -64,6 +61,16 @@ static class Config
     public static List<StyleComponent> Components => components ??= Settings.Components
         .Select(BuildComponent)
         .ToList();
+
+    public static List<StyleComponent> ComponentsFor(string stylePath)
+    {
+        var local = PerStyle.Read(stylePath);
+
+        if (local.Count == 0)
+            return Components;
+
+        return local.Select(PerStyle.Build).ToList();
+    }
 
     public static List<ComponentConfig> ComponentConfigs => Settings.Components;
 
@@ -172,20 +179,12 @@ static class Config
             return;
         }
 
-        var hyprNames = incoming.HyprConfigComponents
-            .Where(name => entries.Any(c => c.Name == name))
-            .Distinct()
-            .ToList();
-
         EnsureExists();
 
         string text = File.ReadAllText(ConfigPath);
         string indent = JsonText.IndentOfTopLevelKey(text, "components");
 
         string? updated = JsonText.SetTopLevelProperty(text, "components", WriteComponents(entries, indent));
-
-        if (updated != null)
-            updated = JsonText.SetTopLevelProperty(updated, "hyprConfigComponents", WriteNames(hyprNames, indent));
 
         if (updated == null)
         {
@@ -205,6 +204,30 @@ static class Config
         }
 
         Console.WriteLine(entries.Count == 1 ? "Saved 1 component" : $"Saved {entries.Count} components");
+    }
+
+    public static void DropLegacyHypr(HashSet<string> merged)
+    {
+        string text = File.ReadAllText(ConfigPath);
+        string? updated = text;
+
+        if (merged.Count > 0)
+        {
+            var kept = Settings.Components.Where(c => !merged.Contains(c.Name)).ToList();
+            string indent = JsonText.IndentOfTopLevelKey(text, "components");
+            updated = JsonText.SetTopLevelProperty(text, "components", WriteComponents(kept, indent));
+        }
+
+        updated = updated == null ? null : JsonText.RemoveProperty(updated, "hyprConfigComponents") ?? updated;
+
+        if (updated == null || updated == text)
+            return;
+
+        File.Copy(ConfigPath, ConfigPath + ".bak", overwrite: true);
+        File.WriteAllText(ConfigPath, updated);
+
+        settings = null;
+        components = null;
     }
 
     public static void SaveTransition(string type, string ms)
@@ -292,17 +315,6 @@ static class Config
             json.WriteEndArray();
         }, indent);
 
-    private static string WriteNames(List<string> names, string indent) =>
-        WriteIndented(json =>
-        {
-            json.WriteStartArray();
-
-            foreach (var name in names)
-                json.WriteStringValue(name);
-
-            json.WriteEndArray();
-        }, indent);
-
     private static string WriteIndented(Action<Utf8JsonWriter> write, string indent)
     {
         using var stream = new MemoryStream();
@@ -358,22 +370,6 @@ static class Config
   // A "copy" component's source can be left as "" to disable it
   // without deleting the line.
   "components": [
-
-  ],
-
-  // If any component above is one of Hyprland's own config files (e.g.
-  // ~/.config/hypr/hyprland.lua), list its name here (as a JSON string, matching "name" above):
-  //
-  //    "components": [
-  //        { "name": "hyprland.lua", "type": "copy",
-  //        "source": "~/.config/hypr/hyprland.lua" },
-  //    ]
-  //
-  //    "hyprConfigComponents": [ "hyprland.lua" ]
-  //
-  // Those load first and get Hyprland reloaded before everything else,
-  // so it's never left mid-reload while the rest of the style applies.
-  "hyprConfigComponents": [
 
   ]
 }

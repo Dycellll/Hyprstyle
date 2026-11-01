@@ -69,8 +69,6 @@ sealed class Transition : IDisposable
 
         File.WriteAllBytes($"{dir}/shell.qml", Gui.ReadResource(Assembly.GetExecutingAssembly(), "transition.qml"));
 
-        // in theory this should prevent "pkill quickshell" from killing the transition
-        // i hope sure do hope there's no hidden edge case where this doesn't work
         string? shell = (Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(':', StringSplitOptions.RemoveEmptyEntries)
             .Select(d => Path.Join(d, "quickshell"))

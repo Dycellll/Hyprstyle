@@ -16,7 +16,6 @@ static class Files
 
         File.Copy(source, tempPath, overwrite: true);
 
-        // Keep the source mtime so later copies can recognise "unchanged" by size + mtime.
         File.SetLastWriteTimeUtc(tempPath, File.GetLastWriteTimeUtc(source));
         File.Move(tempPath, destination, overwrite: true);
     }
@@ -38,7 +37,6 @@ static class Files
         }
     }
 
-    // Copies a file only if size or mtime differ.
     public static void CopyFileIfChanged(string source, string destination)
     {
         if (!Unchanged(new FileInfo(source), destination))
@@ -47,8 +45,6 @@ static class Files
 
     private static int CopyParallelism => Math.Max(Environment.ProcessorCount, 2);
 
-    // Mirrors source into destination: copies new/changed files in parallel, skips unchanged ones.
-    // Returns the set of relative paths that exist in source (for pruning).
     private static void MirrorInto(string source, string destination, out HashSet<string> files, out HashSet<string> dirs)
     {
         Directory.CreateDirectory(destination);
@@ -85,8 +81,6 @@ static class Files
     public static void CopyDirectory(string source, string destination) =>
         MirrorInto(source, destination, out _, out _);
 
-    // Replaces destination's contents with source's, touching only what differs.
-    // Falls back to the old stage-and-swap when destination is a symlink or a plain file.
     public static void ReplaceDirectory(string source, string destination)
     {
         var info = new DirectoryInfo(destination);
@@ -105,13 +99,10 @@ static class Files
         }
         catch (IOException)
         {
-            // Something at the destination clashes with the style (a file where a folder should
-            // be, a symlink, ...). Use the original stage-and-swap, which replaces it wholesale.
             ReplaceDirectorySwap(source, destination);
             return;
         }
 
-        // Drop anything that isn't in the style anymore (the swap used to do this implicitly).
         foreach (var entry in info.EnumerateFileSystemInfos("*", SearchOption.AllDirectories).ToList())
         {
             string relative = Path.GetRelativePath(destination, entry.FullName);

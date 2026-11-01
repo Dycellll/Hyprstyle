@@ -44,8 +44,7 @@ Item {
                 saveHook: r.saveHook,
                 loadHook: r.loadHook,
                 saveOn: r.saveOn,
-                loadOn: r.loadOn,
-                hypr: r.hypr
+                loadOn: r.loadOn
             })
         }
         return out
@@ -57,8 +56,7 @@ Item {
             type: r.type,
             source: r.type === "copy" ? r.source.trim() : "",
             saveHook: r.saveOn ? r.saveHook.trim() : "",
-            loadHook: r.loadOn ? r.loadHook.trim() : "",
-            hypr: r.hypr
+            loadHook: r.loadOn ? r.loadHook.trim() : ""
         }
     }
 
@@ -76,8 +74,7 @@ Item {
             saveHook: saveHook,
             loadHook: loadHook,
             saveOn: saveHook.trim() !== "",
-            loadOn: loadHook.trim() !== "",
-            hypr: c.hyprConfig === true
+            loadOn: loadHook.trim() !== ""
         }
     }
 
@@ -94,7 +91,6 @@ Item {
                 loadHook: r.loadHook,
                 saveOn: r.saveOn,
                 loadOn: r.loadOn,
-                hypr: r.hypr,
                 open: expand,
                 problem: ""
             })
@@ -176,7 +172,6 @@ Item {
             loadHook: "",
             saveOn: false,
             loadOn: false,
-            hypr: false,
             open: true,
             problem: "empty"
         })
@@ -187,7 +182,6 @@ Item {
 
     function payload() {
         const components = []
-        const hypr = []
 
         for (const r of rows()) {
             const p = persisted(r)
@@ -201,12 +195,9 @@ Item {
                 entry.loadHook = p.loadHook
 
             components.push(entry)
-
-            if (p.hypr)
-                hypr.push(p.name)
         }
 
-        return { components: components, hyprConfigComponents: hypr }
+        return { components: components }
     }
 
     function save() {

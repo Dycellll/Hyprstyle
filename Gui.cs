@@ -7,7 +7,7 @@ static class Gui
     private const string ResourcePrefix = "gui/";
     private const string StampName = ".installed";
 
-    public static void Open()
+    public static void Open(string? importPath = null)
     {
         string directory = Path.Join(Config.ConfigDir, "gui");
         string file = Path.Join(directory, "shell.qml");
@@ -16,12 +16,13 @@ static class Gui
 
         Environment.SetEnvironmentVariable("HYPRSTYLE_BIN", Environment.ProcessPath ?? "hyprstyle");
 
+        if (importPath != null)
+            Environment.SetEnvironmentVariable("HYPRSTYLE_IMPORT", ResolveImport(importPath));
+
         Updater.CheckInBackground();
 
         try
         {
-            // this prevents the GUI from being killed by `pkill quickshell` in users' load hooks
-            // as i also said in the transition code, i really do hope there's no edge case where this breaks
             string? shell = (Environment.GetEnvironmentVariable("PATH") ?? "")
                 .Split(':', StringSplitOptions.RemoveEmptyEntries)
                 .Select(d => Path.Join(d, "quickshell"))
@@ -42,6 +43,14 @@ static class Gui
             Cli.Notify("quickshell isn't installed or isn't on your PATH.");
             Environment.ExitCode = 1;
         }
+    }
+
+    private static string ResolveImport(string path)
+    {
+        if (path.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            path = Uri.UnescapeDataString(new Uri(path).AbsolutePath);
+
+        return Path.GetFullPath(Config.Expand(path));
     }
 
     private static void Install(string directory)

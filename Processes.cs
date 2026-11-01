@@ -83,9 +83,6 @@ static class Processes
         using var process = Process.Start(psi)
             ?? throw new Exception("Failed to start hook shell");
 
-        // Drain both pipes concurrently so chatty hooks can't deadlock on a full pipe buffer.
-        // We never wait on the pipes after the shell exits: a hook that backgrounds a long-lived
-        // program (e.g. "waybar &") leaves it holding them open.
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
 

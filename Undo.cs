@@ -6,7 +6,7 @@ static class Undo
 
     private static string ActionFile => Path.Join(Dir, "action");
 
-    private static string SnapshotDir => Path.Join(Dir, "snapshot");
+    public static string SnapshotDir => Path.Join(Dir, "snapshot");
 
     public static Entry? Read()
     {
@@ -54,10 +54,12 @@ static class Undo
         Reset();
         Directory.CreateDirectory(SnapshotDir);
 
-        // All components are snapshotted at the same time (still before anything is loaded).
         string snapshot = SnapshotDir;
+        string stylePath = Styles.PathOf(style);
 
-        Timing.Measure("undo snapshot", () => Concurrent.ForEach(Config.Components, component =>
+        PerStyle.Write(snapshot, PerStyle.Read(stylePath));
+
+        Timing.Measure("undo snapshot", () => Concurrent.ForEach(Config.ComponentsFor(stylePath).Prepend(HyprStyle.Component).ToList(), component =>
         {
             try
             {

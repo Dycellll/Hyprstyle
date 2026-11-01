@@ -29,6 +29,7 @@ static class Program
             return;
 
         Directory.CreateDirectory(Config.StyleDir);
+        HyprStyle.Prepare();
 
         bool showNotice = true;
 
@@ -66,12 +67,45 @@ static class Program
                 StyleManager.SetDescription(args[1], string.Join(' ', args[2..]));
                 break;
 
+            case "notes" when args.Length >= 2:
+                StyleManager.SetNotes(args[1], string.Join(' ', args[2..]));
+                break;
+
             case "undo" when args.Length == 1:
                 StyleManager.UndoLast();
                 break;
 
             case "delete" when args.Length == 2:
                 StyleManager.DeleteStyle(args[1]);
+                break;
+
+            case "export":
+                RiceCommands.Export(args[1..]);
+                break;
+
+            case "import":
+                RiceCommands.Import(args[1..]);
+                break;
+
+            case "inspect":
+                showNotice = !args.Contains("--json");
+                RiceCommands.Inspect(args[1..]);
+                break;
+
+            case "components":
+                RiceCommands.Components(args[1..]);
+                break;
+
+            case "removecomponent":
+                RiceCommands.RemoveComponent(args[1..]);
+                break;
+
+            case "replacecomponent":
+                RiceCommands.ReplaceComponent(args[1..]);
+                break;
+
+            case "deps":
+                RiceCommands.Deps(args[1..]);
                 break;
 
             case "json" when args.Length == 1:
@@ -82,6 +116,11 @@ static class Program
             case "gui" when args.Length == 1:
                 showNotice = false;
                 Gui.Open();
+                break;
+
+            case "gui" when args.Length == 3 && args[1] == "--import":
+                showNotice = false;
+                Gui.Open(args[2]);
                 break;
 
             case "update" when args.Length == 1:
@@ -127,6 +166,10 @@ static class Program
 
             case "--refresh-update-cache":
                 Updater.RefreshCache();
+                return true;
+
+            case "help":
+                RiceCommands.Help(args[1..]);
                 return true;
 
             case "setpreview" when args.Length <= 3:

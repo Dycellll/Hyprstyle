@@ -16,21 +16,29 @@ sealed class CopyComponent : StyleComponent
     private readonly string source;
     private readonly string? saveHook;
     private readonly string? loadHook;
+    private readonly bool local;
 
-    public CopyComponent(string name, string source, string? saveHook, string? loadHook)
+    public CopyComponent(string name, string source, string? saveHook, string? loadHook, bool local = false)
         : base(name)
     {
         this.source = source;
         this.saveHook = saveHook;
         this.loadHook = loadHook;
+        this.local = local;
     }
+
+    private string HookPath(string stylePath) =>
+        local ? PerStyle.DataRoot(stylePath) : stylePath;
+
+    private string DataPath(string stylePath) =>
+        local ? PerStyle.Data(stylePath, Name) : Path.Join(stylePath, Name);
 
     public override void Save(string stylePath)
     {
         if (string.IsNullOrEmpty(source))
             return;
 
-        string destination = Path.Join(stylePath, Name);
+        string destination = DataPath(stylePath);
 
         if (Directory.Exists(source))
             Files.CopyDirectory(source, destination);
@@ -39,7 +47,7 @@ sealed class CopyComponent : StyleComponent
         else
             return;
 
-        Processes.RunHook(saveHook, stylePath, Name);
+        Processes.RunHook(saveHook, HookPath(stylePath), Name);
     }
 
     public override void Load(string stylePath)
@@ -47,7 +55,7 @@ sealed class CopyComponent : StyleComponent
         if (string.IsNullOrEmpty(source))
             return;
 
-        string saved = Path.Join(stylePath, Name);
+        string saved = DataPath(stylePath);
 
         if (Directory.Exists(saved))
             Files.ReplaceDirectory(saved, source);
@@ -56,7 +64,7 @@ sealed class CopyComponent : StyleComponent
         else
             return;
 
-        Processes.RunHook(loadHook, stylePath, Name);
+        Processes.RunHook(loadHook, HookPath(stylePath), Name);
     }
 }
 
@@ -65,13 +73,19 @@ sealed class ScriptComponent : StyleComponent
     private readonly string? saveHook;
     private readonly string? loadHook;
 
-    public ScriptComponent(string name, string? saveHook, string? loadHook) : base(name)
+    private readonly bool local;
+
+    public ScriptComponent(string name, string? saveHook, string? loadHook, bool local = false) : base(name)
     {
         this.saveHook = saveHook;
         this.loadHook = loadHook;
+        this.local = local;
     }
 
-    public override void Save(string stylePath) => Processes.RunHook(saveHook, stylePath, Name);
+    private string HookPath(string stylePath) =>
+        local ? PerStyle.DataRoot(stylePath) : stylePath;
 
-    public override void Load(string stylePath) => Processes.RunHook(loadHook, stylePath, Name);
+    public override void Save(string stylePath) => Processes.RunHook(saveHook, HookPath(stylePath), Name);
+
+    public override void Load(string stylePath) => Processes.RunHook(loadHook, HookPath(stylePath), Name);
 }
