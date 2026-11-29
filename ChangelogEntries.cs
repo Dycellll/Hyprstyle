@@ -2,6 +2,10 @@ static partial class Changelogs
 {
     private static void Register()
     {
+        AddChangelog("v1.8.1", 
+            """
+            - Fixed a bug with style screenshot captures, where the screenshot would capture all monitors, instead of only the focused monitor.
+            """);
         AddChangelog("v1.8.0",
             """
             - Every style now carries a hyprstyle.lua, which holds its Hyprland settings (borders, animations, window rules...). It lives next to your hyprland.lua, and hyprstyle adds require("hyprstyle") to the top of hyprland.lua for you. Write the settings you want a style to carry in that file. Styles import and export with it, so they work on anyone's setup. See the README section "Writing your Hyprland config".
